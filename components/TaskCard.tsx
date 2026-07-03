@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   formatDateLabel,
   formatMoney,
@@ -8,8 +8,10 @@ import {
   newNote,
 } from "@/lib/invoice";
 import { isJawad } from "@/lib/auth";
+import { formatBytes, isImage, readFileAsAttachment } from "@/lib/notify";
+import { MAX_ATTACHMENTS_PER_NOTE } from "@/lib/constants";
 import { btnDanger, btnPrimary, btnSecondary, fieldCls } from "@/lib/ui";
-import type { Session, Task } from "@/lib/types";
+import type { NoteAttachment, Session, Task } from "@/lib/types";
 
 export function TaskCard({
   task,
@@ -34,11 +36,38 @@ export function TaskCard({
   const [editing, setEditing] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [noteText, setNoteText] = useState("");
+  const [pending, setPending] = useState<NoteAttachment[]>([]);
+  const [attachError, setAttachError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [editForm, setEditForm] = useState({
     date: task.date,
     description: task.description,
     details: task.details,
   });
+
+  const onPickFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setAttachError("");
+    const room = MAX_ATTACHMENTS_PER_NOTE - pending.length;
+    if (room <= 0) {
+      setAttachError(`Up to ${MAX_ATTACHMENTS_PER_NOTE} files per note.`);
+      return;
+    }
+    const picked = Array.from(files).slice(0, room);
+    const added: NoteAttachment[] = [];
+    for (const file of picked) {
+      try {
+        added.push(await readFileAsAttachment(file));
+      } catch (err) {
+        setAttachError(err instanceof Error ? err.message : "Could not attach file.");
+      }
+    }
+    if (added.length) setPending((cur) => [...cur, ...added]);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const removePending = (id: string) =>
+    setPending((cur) => cur.filter((a) => a.id !== id));
 
   const saveEdit = () => {
     if (!editForm.description.trim()) return;
@@ -53,15 +82,17 @@ export function TaskCard({
 
   const addNote = () => {
     const text = noteText.trim();
-    if (!text) return;
+    if (!text && pending.length === 0) return;
     onUpdate(task.id, {
       notes: [
         ...task.notes,
-        newNote(text, session.role, session.displayName),
+        newNote(text, session.role, session.displayName, pending),
       ],
       updatedAt: new Date().toISOString(),
     });
     setNoteText("");
+    setPending([]);
+    setAttachError("");
   };
 
   return (
@@ -286,10 +317,92 @@ export function TaskCard({
                       {formatNoteTime(note.createdAt)}
                     </span>
                   </div>
-                  <p className="whitespace-pre-wrap text-slate-800">{note.text}</p>
+                  {note.text && (
+                    <p className="whitespace-pre-wrap text-slate-800">{note.text}</p>
+                  )}
+                  {note.attachments.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {note.attachments.map((att) =>
+                        isImage(att.type) ? (
+                          <a
+                            key={att.id}
+                            href={att.dataUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block overflow-hidden rounded-lg border border-slate-200 bg-white"
+                            title={`${att.name} · ${formatBytes(att.size)}`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={att.dataUrl}
+                              alt={att.name}
+                              className="h-24 w-24 object-cover"
+                            />
+                          </a>
+                        ) : (
+                          <a
+                            key={att.id}
+                            href={att.dataUrl}
+                            download={att.name}
+                            className="flex max-w-[220px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 hover:bg-slate-50"
+                            title={`Download ${att.name}`}
+                          >
+                            <span className="text-base">📄</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium text-slate-800">
+                                {att.name}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                {formatBytes(att.size)}
+                              </span>
+                            </span>
+                          </a>
+                        )
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
+          )}
+
+          {pending.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-2">
+              {pending.map((att) => (
+                <div
+                  key={att.id}
+                  className="relative flex items-center gap-2 rounded-lg border border-slate-200 bg-white py-1.5 pl-1.5 pr-6 text-xs"
+                >
+                  {isImage(att.type) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={att.dataUrl}
+                      alt={att.name}
+                      className="h-8 w-8 rounded object-cover"
+                    />
+                  ) : (
+                    <span className="text-base">📄</span>
+                  )}
+                  <span className="max-w-[140px] truncate text-slate-700">
+                    {att.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removePending(att.id)}
+                    className="absolute right-1 top-1 text-slate-400 hover:text-red-500"
+                    aria-label={`Remove ${att.name}`}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {attachError && (
+            <p className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+              {attachError}
+            </p>
           )}
 
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -310,14 +423,32 @@ export function TaskCard({
               rows={2}
               className={`${fieldCls} flex-1 resize-none`}
             />
-            <button
-              type="button"
-              onClick={addNote}
-              disabled={!noteText.trim()}
-              className={`${btnPrimary} shrink-0 self-end sm:self-auto`}
-            >
-              Add note
-            </button>
+            <div className="flex shrink-0 gap-2 self-end sm:flex-col sm:self-auto">
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip"
+                className="hidden"
+                onChange={(e) => onPickFiles(e.target.files)}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className={`${btnSecondary} whitespace-nowrap`}
+                title="Attach images or files"
+              >
+                Attach
+              </button>
+              <button
+                type="button"
+                onClick={addNote}
+                disabled={!noteText.trim() && pending.length === 0}
+                className={btnPrimary}
+              >
+                Send
+              </button>
+            </div>
           </div>
         </div>
       )}

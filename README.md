@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Jawad Time Tracker
 
-## Getting Started
+A consulting task + time tracker with two logins (**Jawad** the consultant and **Client** the reviewer), per‑task notes with image/file attachments, desktop notifications, a live invoice with PDF export, and **optional realtime cloud sync** via Supabase.
 
-First, run the development server:
+- **No backend configured?** The app runs fully in the browser (localStorage) and syncs across tabs of the same browser.
+- **Supabase configured?** Data is saved to the cloud, never lost, and synced across devices in realtime. A status badge in the header shows `Cloud synced` / `Saving…` / `Offline` / `Local only`.
+
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Default logins (change them under **Settings** after signing in as Jawad):
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Jawad: `jawad123`
+- Client: `client123`
 
-## Learn More
+## Enable realtime cloud sync (Supabase)
 
-To learn more about Next.js, take a look at the following resources:
+This makes data persistent and shared across devices in realtime.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In the project, open **SQL Editor → New query**, paste the contents of
+   [`supabase-schema.sql`](./supabase-schema.sql), and click **Run**.
+3. Open **Project Settings → API** and copy:
+   - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
+   - **Publishable** key (`sb_publishable_…`) → `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+     (older projects can use the **anon public** key as `NEXT_PUBLIC_SUPABASE_ANON_KEY` instead)
+4. Create a `.env.local` file in this folder (copy from `.env.example`):
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   ```bash
+   NEXT_PUBLIC_SUPABASE_URL=https://YOUR-PROJECT-ref.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your-key
+   ```
 
-## Deploy on Vercel
+5. Restart the dev server (`npm run dev`). The header badge should read **Cloud synced**.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+To test realtime: open the app on two devices (or two browsers), sign in, and add
+a task or note on one — it appears on the other within a second, with a chime and
+notification.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deploy to Vercel
+
+1. Push this project to a Git repo and import it at [vercel.com/new](https://vercel.com/new).
+2. In the Vercel project → **Settings → Environment Variables**, add the same two
+   variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
+3. Deploy. The same Supabase project keeps your local and deployed apps in sync.
+
+## Notes & limits
+
+- Attachments are limited to **3 MB each, 5 per note**. Without Supabase they live in
+  localStorage (a few MB total); with Supabase they are stored in the shared row.
+- Conflict handling is **last‑write‑wins** on a debounce, which is fine for two users.
+- Access is gated by the in‑app passwords. The Supabase anon key allows read/write to
+  the shared row, so treat the deployment URL and keys as private. Add real auth if you
+  need stronger guarantees.
+- Use **Settings → Data & backup** to download/restore a JSON backup at any time.

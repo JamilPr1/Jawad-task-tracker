@@ -1,10 +1,19 @@
 export type UserRole = "jawad" | "client";
 
+export interface NoteAttachment {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  dataUrl: string;
+}
+
 export interface TaskNote {
   id: string;
   author: UserRole;
   authorName: string;
   text: string;
+  attachments: NoteAttachment[];
   createdAt: string;
 }
 

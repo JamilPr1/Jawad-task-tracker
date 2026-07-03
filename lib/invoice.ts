@@ -3,7 +3,14 @@ import {
   DEFAULT_JAWAD_PASSWORD,
   DEFAULT_RATE,
 } from "./constants";
-import type { AppData, InvoiceSummary, Task, TaskNote, UserRole } from "./types";
+import type {
+  AppData,
+  InvoiceSummary,
+  NoteAttachment,
+  Task,
+  TaskNote,
+  UserRole,
+} from "./types";
 
 export function todayStr(): string {
   return new Date().toISOString().slice(0, 10);
@@ -50,6 +57,17 @@ export function createDefaultData(): AppData {
   };
 }
 
+function migrateNote(raw: Partial<TaskNote>): TaskNote {
+  return {
+    id: raw.id ?? crypto.randomUUID(),
+    author: raw.author ?? "jawad",
+    authorName: raw.authorName ?? "",
+    text: raw.text ?? "",
+    attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
+    createdAt: raw.createdAt ?? new Date().toISOString(),
+  };
+}
+
 function migrateTask(raw: Partial<Task>): Task {
   const now = new Date().toISOString();
   return {
@@ -59,7 +77,9 @@ function migrateTask(raw: Partial<Task>): Task {
     details: raw.details ?? "",
     completed: raw.completed ?? false,
     hours: raw.hours ?? null,
-    notes: Array.isArray(raw.notes) ? raw.notes : [],
+    notes: Array.isArray(raw.notes)
+      ? raw.notes.map((n) => migrateNote(n as Partial<TaskNote>))
+      : [],
     createdAt: raw.createdAt ?? now,
     updatedAt: raw.updatedAt ?? now,
   };
@@ -95,13 +115,15 @@ export function newTask(description: string, date: string): Task {
 export function newNote(
   text: string,
   author: UserRole,
-  authorName: string
+  authorName: string,
+  attachments: NoteAttachment[] = []
 ): TaskNote {
   return {
     id: crypto.randomUUID(),
     author,
     authorName,
     text,
+    attachments,
     createdAt: new Date().toISOString(),
   };
 }

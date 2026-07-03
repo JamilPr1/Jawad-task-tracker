@@ -90,15 +90,6 @@ export function LoginScreen({
               Sign in as {role === "jawad" ? "Jawad" : "Client"}
             </button>
           </form>
-
-          <div className="mt-5 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
-            <p className="font-medium text-slate-700">Default passwords</p>
-            <p className="mt-1">Jawad: <code className="text-slate-800">jawad123</code></p>
-            <p>Client: <code className="text-slate-800">client123</code></p>
-            <p className="mt-2 text-[11px]">
-              Jawad can change passwords from Settings after login.
-            </p>
-          </div>
         </div>
       </div>
     </div>
