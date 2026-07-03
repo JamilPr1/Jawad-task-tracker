@@ -1,5 +1,6 @@
 {
   "name": "jawad-time-tracker",
+  "description": "Jawad Time Tracker — consulting time and milestone tracker",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,9 +10,10 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "next": "16.2.10",
-    "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "next": "^16.2.10",
+    "pdf-lib": "^1.17.1",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
